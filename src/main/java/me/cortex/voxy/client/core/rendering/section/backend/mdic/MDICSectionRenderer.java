@@ -243,7 +243,16 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
 
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, SharedIndexBuffer.INSTANCE.id());
         glBindBuffer(GL_DRAW_INDIRECT_BUFFER, viewport.drawCallBuffer.id);
+    }
+
+    private void drawCounted(MDICViewport viewport, long indirectOffset, long countOffset, int maxDrawCount) {
         glBindBuffer(GL_PARAMETER_BUFFER_ARB, viewport.drawCountCallBuffer.id);
+        try {
+            glMultiDrawElementsIndirectCountARB(GL_TRIANGLES, GL_UNSIGNED_SHORT, indirectOffset, countOffset, maxDrawCount, 0);
+        } finally {
+            // Later Flywheel and Colorwheel indirect draws can disappear on radeonsi if this stays bound.
+            glBindBuffer(GL_PARAMETER_BUFFER_ARB, 0);
+        }
     }
 
     private void renderTerrain(MDICViewport viewport, long indirectOffset, long drawCountOffset, int maxDrawCount) {
@@ -262,7 +271,7 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
         if (VoxyClient.getOcclusionDebugState() == 3) {
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
         }
-        glMultiDrawElementsIndirectCountARB(GL_TRIANGLES, GL_UNSIGNED_SHORT, indirectOffset, drawCountOffset, maxDrawCount, 0);
+        this.drawCounted(viewport, indirectOffset, drawCountOffset, maxDrawCount);
         if (VoxyClient.getOcclusionDebugState() == 3) {
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         }
@@ -307,13 +316,10 @@ public class MDICSectionRenderer extends AbstractSectionRenderer<MDICViewport, B
 
         glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
         glProvokingVertex(GL_FIRST_VERTEX_CONVENTION);
-        glMultiDrawElementsIndirectCountARB(
-                GL_TRIANGLES,
-                GL_UNSIGNED_SHORT,
+        this.drawCounted(viewport,
                 TRANSLUCENT_OFFSET * 5 * 4,
                 4 * 4,
-                Math.min(this.geometryManager.getSectionCount(), TRANSLUCENT_DRAW_COUNT),
-                0);
+                Math.min(this.geometryManager.getSectionCount(), TRANSLUCENT_DRAW_COUNT));
 
         glEnable(GL_CULL_FACE);
         glBindVertexArray(0);
